@@ -1,0 +1,70 @@
+name: Build PwEevee tweak dylib on Linux and swap into release IPA
+on:
+  workflow_dispatch:
+
+env:
+  THEOS: ${{ github.workspace }}/theos
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang make ldid dpkg-dev perl zip unzip curl git libssl-dev libplist-dev pkg-config
+          python3 -m pip install --break-system-packages "cyan @ https://github.com/asdfzxcvbn/pyzule-rw/archive/refs/heads/main.tar.gz"
+
+      - name: Theos
+        uses: actions/checkout@v5
+        with:
+          repository: theos/theos
+          path: theos
+          submodules: recursive
+
+      - name: iOS SDK
+        run: |
+          mkdir -p "$THEOS/sdks"
+          curl -fsSL --retry 3 -o /tmp/sdks.tar.gz https://github.com/theos/sdks/archive/refs/heads/master.tar.gz
+          tar xzf /tmp/sdks.tar.gz -C /tmp
+          SDK="$(ls -d /tmp/sdks-master/iPhoneOS*.sdk | sort -V | tail -1)"
+          echo "using $SDK"
+          mv "$SDK" "$THEOS/sdks/"
+
+      - name: Download the official release IPA
+        run: |
+          mkdir -p work
+          curl -fsSL --retry 3 -o work/release.ipa \
+            https://github.com/codeboy2012/PwEevee/releases/download/v3.6.2/PwEevee-3.6.2.ipa
+
+      - name: Generate the flag table
+        run: python3 scripts/extract-flags.py work/release.ipa
+
+      - name: Build the tweak
+        run: |
+          export VERSION=3.6.2
+          env -u MAKELEVEL gmake -C tweak -j"$(nproc)" clean package
+
+      - name: Swap the dylib into the release IPA
+        run: |
+          set -euo pipefail
+          ROOT="$PWD"
+          DEB="$(ls -t tweak/packages/*.deb | head -1)"
+          mkdir -p work/deb work/ipa
+          dpkg-deb -x "$DEB" work/deb
+          DYLIB="$(find "$ROOT/work/deb" -name spotifyglass.dylib -type f | head -1)"
+          test -n "$DYLIB"
+          cd work/ipa
+          unzip -q "$ROOT/work/release.ipa"
+          cp "$DYLIB" Payload/Spotify.app/Frameworks/spotifyglass.dylib
+          rm -f "$ROOT/work/PwEevee-3.6.2-shader.ipa"
+          zip -qry "$ROOT/work/PwEevee-3.6.2-shader.ipa" Payload
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: PwEevee-shader-ipa
+          path: work/PwEevee-3.6.2-shader.ipa
+          if-no-files-found: error
