@@ -25,8 +25,12 @@ jobs:
           submodules: recursive
 
       - name: Install the tools
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+          HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
         run: |
-          brew install make dpkg ldid
+          brew unlink openssl@1.1 || true
+          brew install make ldid
           python3 -m pip install --break-system-packages "cyan @ git+https://github.com/asdfzxcvbn/pyzule-rw"
 
       - name: Download the official release IPA
@@ -41,16 +45,14 @@ jobs:
       - name: Build the tweak
         run: |
           export VERSION=3.6.2
-          env -u MAKELEVEL gmake -C tweak -j"$(sysctl -n hw.ncpu)" clean package
+          env -u MAKELEVEL gmake -C tweak -j"$(sysctl -n hw.ncpu)" clean all
 
       - name: Swap the dylib into the release IPA
         run: |
           set -euo pipefail
           ROOT="$PWD"
-          DEB="$(ls -t tweak/packages/*.deb | head -1)"
-          mkdir -p work/deb work/ipa
-          dpkg-deb -x "$DEB" work/deb
-          DYLIB="$(find "$ROOT/work/deb" -name spotifyglass.dylib -type f | head -1)"
+          mkdir -p work/ipa
+          DYLIB="$(find "$ROOT/tweak/.theos" -name spotifyglass.dylib -type f | head -1)"
           test -n "$DYLIB"
           cd work/ipa
           unzip -q "$ROOT/work/release.ipa"
