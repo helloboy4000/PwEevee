@@ -15,7 +15,11 @@ jobs:
       - name: Install the tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang make ldid dpkg-dev perl zip unzip curl git libssl-dev libplist-dev pkg-config
+          sudo apt-get install -y clang make dpkg-dev perl zip unzip curl git libssl-dev libplist-dev pkg-config
+          git clone --depth 1 https://github.com/ProcursusTeam/ldid /tmp/ldid
+          make -C /tmp/ldid -j"$(nproc)"
+          sudo cp /tmp/ldid/ldid /usr/local/bin/ldid
+          ldid -h | head -2
           python3 -m pip install --break-system-packages "cyan @ https://github.com/asdfzxcvbn/pyzule-rw/archive/refs/heads/main.tar.gz"
 
       - name: Theos
