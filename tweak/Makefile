@@ -19,7 +19,7 @@ spotifyglass_FILES := $(shell find Sources -name '*.m' -o -name '*.x' -o -name '
 spotifyglass_CFLAGS := -fobjc-arc -ISources -DSG_VERSION=\"$(SG_VERSION)\" -DSG_CODENAME=\"$(SG_CODENAME)\"
 # Do not add -Wl,-no_uuid here: current iOS refuses to load an image that has no LC_UUID.
 spotifyglass_LDFLAGS :=
-spotifyglass_FRAMEWORKS := UIKit QuartzCore UniformTypeIdentifiers PhotosUI MediaPlayer CoreImage AudioToolbox AVFoundation CoreVideo ImageIO CoreHaptics Accelerate Network CoreML CoreMotion CoreText NaturalLanguage Security
+spotifyglass_FRAMEWORKS := UIKit QuartzCore Metal UniformTypeIdentifiers PhotosUI MediaPlayer CoreImage AudioToolbox AVFoundation CoreVideo ImageIO CoreHaptics Accelerate Network CoreML CoreMotion CoreText NaturalLanguage Security
 
 spotifyglass_LOGOS_DEFAULT_GENERATOR := internal
 

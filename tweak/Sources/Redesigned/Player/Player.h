@@ -107,6 +107,26 @@ CGFloat SGRPlayerClipDim(CGFloat luminance, BOOL contrast, BOOL lyrics);
 BOOL SGRPlayerLyricsBackdropOn(void);
 void SGRPlayerLyricsBackdropUpdate(void);
 
+// The animated Metal shader backdrop drawn behind the player (PlayerShaderBackdrop.m).
+#define SGRKeyPlayerShaderStyle @"spotifyglass.redesign.player.shaderStyle"
+#define SGRKeyPlayerShaderIntensity @"spotifyglass.redesign.player.shaderIntensity"
+#define SGRKeyPlayerShaderDim @"spotifyglass.redesign.player.shaderDim"
+#define SGRKeyPlayerShaderPerTrack @"spotifyglass.redesign.player.shaderPerTrack"
+typedef NS_ENUM(NSInteger, SGRShaderStyle) {
+    SGRShaderStyleOff = 0,
+    SGRShaderStyleRibbons,
+    SGRShaderStylePrism,
+    SGRShaderStyleCaustics,
+    SGRShaderStyleWaterfall,
+    SGRShaderStyleLush,
+    SGRShaderStylePulse,
+    SGRShaderStyleCount,
+};
+NSArray<NSString *> *SGRPlayerShaderStyleNames(void);
+SGRShaderStyle SGRPlayerShaderStyle(void);
+BOOL SGRPlayerShaderBackdropOn(void);
+void SGRPlayerShaderBackdropUpdate(void);
+
 BOOL SGRPlayerVisualiserShowing(void);
 void SGRPlayerVisualiserUpdate(void);
 UIView *SGRPlayerVisualiserPreview(void);

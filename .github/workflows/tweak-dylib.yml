@@ -1,0 +1,65 @@
+name: Build PwEevee tweak dylib and swap into release IPA
+on:
+  workflow_dispatch:
+
+env:
+  THEOS: ${{ github.workspace }}/theos
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Xcode 26
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Theos
+        uses: actions/checkout@v5
+        with:
+          repository: theos/theos
+          path: theos
+          submodules: recursive
+
+      - name: Install the tools
+        run: |
+          brew install make dpkg ldid
+          python3 -m pip install --break-system-packages "cyan @ git+https://github.com/asdfzxcvbn/pyzule-rw"
+
+      - name: Download the official release IPA
+        run: |
+          mkdir -p work
+          curl -fsSL --retry 3 -o work/release.ipa \
+            https://github.com/codeboy2012/PwEevee/releases/download/v3.6.2/PwEevee-3.6.2.ipa
+
+      - name: Generate the flag table
+        run: python3 scripts/extract-flags.py work/release.ipa
+
+      - name: Build the tweak
+        run: |
+          export VERSION=3.6.2
+          env -u MAKELEVEL gmake -C tweak -j"$(sysctl -n hw.ncpu)" clean package
+
+      - name: Swap the dylib into the release IPA
+        run: |
+          set -euo pipefail
+          ROOT="$PWD"
+          DEB="$(ls -t tweak/packages/*.deb | head -1)"
+          mkdir -p work/deb work/ipa
+          dpkg-deb -x "$DEB" work/deb
+          DYLIB="$(find "$ROOT/work/deb" -name spotifyglass.dylib -type f | head -1)"
+          test -n "$DYLIB"
+          cd work/ipa
+          unzip -q "$ROOT/work/release.ipa"
+          cp "$DYLIB" Payload/Spotify.app/Frameworks/spotifyglass.dylib
+          rm -f "$ROOT/work/PwEevee-3.6.2-shader.ipa"
+          zip -qry "$ROOT/work/PwEevee-3.6.2-shader.ipa" Payload
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: PwEevee-shader-ipa
+          path: work/PwEevee-3.6.2-shader.ipa
+          if-no-files-found: error

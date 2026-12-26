@@ -406,6 +406,39 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
         SGRPlayerLyricsBackdropUpdate();
         SGRPlayerHoldField();
     };
+    SGModRow *shaderStyle = SGChoiceRow(@"Shader backdrop",
+        @"Animated shader drawn behind the player", SGRKeyPlayerShaderStyle, SGRPlayerShaderStyleNames(), 0);
+    SGModRow *shaderIntensity = SGSliderRow(@"Shader intensity", nil, 0, 100, 5,
+        ^double { return SGInt(SGRKeyPlayerShaderIntensity, 60); },
+        ^(double value) {
+            SGSetInt(SGRKeyPlayerShaderIntensity, lround(value));
+            SGRPlayerShaderBackdropUpdate();
+        },
+        ^NSString *(double value) { return [NSString stringWithFormat:@"%.0f%%", value]; });
+    SGModRow *shaderDim = SGSliderRow(@"Shader dim", nil, 0, 90, 5,
+        ^double { return SGInt(SGRKeyPlayerShaderDim, 55); },
+        ^(double value) {
+            SGSetInt(SGRKeyPlayerShaderDim, lround(value));
+            SGRPlayerShaderBackdropUpdate();
+        },
+        ^NSString *(double value) { return [NSString stringWithFormat:@"%.0f%%", value]; });
+    SGModRow *shaderPerTrack = SGOptionRow(@"Change style with each song",
+        @"Pick the shader style from the track playing", SGRKeyPlayerShaderPerTrack);
+    shaderStyle.chosen = ^(NSInteger index) {
+        (void)index;
+        SGRPlayerShaderBackdropUpdate();
+        SGRPlayerLyricsBackdropUpdate();
+        SGRPlayerHoldField();
+        [weakPage.tableView reloadData];
+    };
+    shaderPerTrack.changed = ^(BOOL on) {
+        SGRPlayerShaderBackdropUpdate();
+        SGRPlayerHoldField();
+    };
+    BOOL (^shaderOn)(void) = ^BOOL { return SGRPlayerShaderStyle() != SGRShaderStyleOff; };
+    shaderIntensity.visible = shaderOn;
+    shaderDim.visible = shaderOn;
+    shaderPerTrack.visible = shaderOn;
     SGModRow *lyricsBlur = SGMenuRow(@"Lyrics background blur", @[@"On", @"Off"], ^NSString *{
         return SGRPlayerMotionLyricsBlurEnabled() ? @"On" : @"Off";
     }, ^(NSInteger index) {
@@ -471,6 +504,10 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                        @"The line being sung is drawn behind the cover, the next one under it, with a light "
                        @"running through the words; it sits over whichever background is chosen and steps aside "
                        @"while the lyrics screen is open."),
+        SGNotedSection(@"Shader backdrop", @[shaderStyle, shaderIntensity, shaderDim, shaderPerTrack],
+                       @"An animated Metal shader behind the player's cover and controls, dimmed so text stays readable. "
+                       @"It stops while a song is paused or in the background, shows a still frame with Reduce Motion, "
+                       @"and runs at 30 frames a second (15 in Low Power Mode). Off by default."),
         SGNotedSection(@"Background opacity", blur, @"Lower opacity makes each background layer more transparent. "
                     @"Canvas and lyrics sliders reduce blur strength directly; at 0% the blur is fully transparent."),
         SGNotedSection(@"Controls", @[
