@@ -44,8 +44,11 @@ jobs:
           curl -fsSL --retry 3 -o work/release.ipa \
             https://github.com/codeboy2012/PwEevee/releases/download/v3.6.2/PwEevee-3.6.2.ipa
 
-      - name: Generate the flag table
-        run: python3 scripts/extract-flags.py work/release.ipa
+      - name: Flag table
+        run: |
+          # scripts/extract-flags.py needs otool, which only exists on macOS. The table it writes is
+          # gitignored and nothing in tweak/Sources references it, so the tweak builds without it.
+          echo "skipping the flag table on Linux"
 
       - name: Build the tweak
         run: |
