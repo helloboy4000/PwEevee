@@ -15,11 +15,34 @@ jobs:
       - name: Install the tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang make dpkg-dev perl zip unzip curl git libssl-dev libplist-dev pkg-config
+          sudo apt-get install -y clang make dpkg-dev perl zip unzip curl git libssl-dev libplist-dev pkg-config llvm
           git clone --depth 1 https://github.com/ProcursusTeam/ldid /tmp/ldid
           make -C /tmp/ldid -j"$(nproc)"
           sudo cp /tmp/ldid/ldid /usr/local/bin/ldid
           ldid -h | head -2
+          # macOS tool names, pointed at the llvm ones that read Mach-O
+          for t in otool install-name-tool nm strings; do sudo ln -sf "/usr/bin/llvm-$t" "/usr/local/bin/$t"; done
+          # xcrun does not exist on Linux; the audio library's Makefile calls it
+          sudo tee /usr/local/bin/xcrun >/dev/null <<'EOF'
+          #!/bin/sh
+          if [ "$1" = "-sdk" ]; then shift 2; fi
+          tool="$1"; shift
+          case "$tool" in
+            clang) exec clang -isysroot "$IOS_SDK" "$@" ;;
+            libtool)
+              out=""; files=""
+              while [ $# -gt 0 ]; do
+                case "$1" in
+                  -static) shift ;;
+                  -o) out="$2"; shift 2 ;;
+                  *) files="$files $1"; shift ;;
+                esac
+              done
+              exec llvm-ar rcs "$out" $files ;;
+            *) exec "$tool" "$@" ;;
+          esac
+          EOF
+          sudo chmod +x /usr/local/bin/xcrun
           python3 -m pip install --break-system-packages "cyan @ https://github.com/asdfzxcvbn/pyzule-rw/archive/refs/heads/main.tar.gz"
 
       - name: Theos
@@ -53,6 +76,7 @@ jobs:
       - name: Build the tweak
         run: |
           export VERSION=3.6.2
+          export IOS_SDK="$(ls -d "$THEOS"/sdks/iPhoneOS*.sdk | sort -V | tail -1)"
           env -u MAKELEVEL gmake -C tweak -j"$(nproc)" clean package
 
       - name: Swap the dylib into the release IPA
